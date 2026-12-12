@@ -1,0 +1,50 @@
+{
+ "provider": "ollama",
+ "model": "qwen2.5-coder:7b",
+ "statement": "SELECT count(*), sum(total_amount) FROM orders WHERE created_at::date = $1::date",
+ "recorded_at": "2026-12-12",
+ "duration_s": 249.9,
+ "advice": {
+  "diagnosis": "The statement is expensive due to the use of a Parallel Seq Scan on the `orders` table, which scans the entire table to filter rows based on the `created_at::date = $1::date` condition. The lack of an index on the `created_at` column is causing this full table scan, which is costly in terms of I/O and CPU.",
+  "root_causes": [
+   "Lack of an index on the `created_at` column",
+   "Parallel Seq Scan on the `orders` table"
+  ],
+  "index_proposals": [
+   {
+    "ddl": "CREATE INDEX idx_orders_created_at ON public.orders (created_at::date)",
+    "rationale": "This index will allow the database to quickly filter rows based on the `created_at::date` condition without scanning the entire table."
+   },
+   {
+    "ddl": "CREATE INDEX idx_orders_created_at_total_amount ON public.orders (created_at::date, total_amount)",
+    "rationale": "This index will allow the database to quickly filter rows based on the `created_at::date` condition and also support the aggregation on `total_amount`."
+   },
+   {
+    "ddl": "CREATE INDEX idx_orders_created_at_status ON public.orders (created_at::date, status)",
+    "rationale": "This index will allow the database to quickly filter rows based on the `created_at::date` condition and also support the aggregation on `status`."
+   }
+  ],
+  "rewrites": [
+   {
+    "sql": "SELECT count(*), sum(total_amount) FROM orders WHERE created_at >= $1::date AND created_at < $1::date + interval '1 day'",
+    "rationale": "This rewrite uses a range condition instead of an equality condition, which can be more efficient if the database can use an index on the `created_at` column."
+   }
+  ],
+  "test_params": [
+   [
+    "2023-04-01"
+   ],
+   [
+    "2023-05-15"
+   ],
+   [
+    "2023-12-31"
+   ]
+  ],
+  "other_advice": [
+   "Consider increasing the `work_mem` setting to improve the performance of the aggregation operation.",
+   "Monitor the performance of the new indexes and adjust the `max_parallel_workers_per_gather` setting if necessary."
+  ],
+  "confidence": "high"
+ }
+}

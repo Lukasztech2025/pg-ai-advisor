@@ -1,0 +1,16 @@
+# Demo database: PostgreSQL 17 + HypoPG + pg_stat_statements, with a small shop dataset.
+# Local only (127.0.0.1). Passwords are demo values — never reuse this setup outside a laptop.
+name: pg-ai-advisor-demo
+services:
+  db:
+    build: ./db
+    environment:
+      POSTGRES_DB: shop
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports: ["127.0.0.1:${DEMO_PORT:-5460}:5432"]
+    healthcheck:
+      # TCP check: the temporary server used during init listens on the socket only
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d shop && psql -h 127.0.0.1 -U postgres -d shop -tAc \"select rolname from pg_roles where rolname = 'advisor'\" | grep -q advisor"]
+      interval: 3s
+      retries: 60

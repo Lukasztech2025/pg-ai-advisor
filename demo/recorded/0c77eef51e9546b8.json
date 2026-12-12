@@ -1,0 +1,36 @@
+{
+ "provider": "ollama",
+ "model": "qwen2.5-coder:7b",
+ "statement": "SELECT order_item_id, product_id, quantity, unit_price FROM order_items WHERE order_id = $1",
+ "recorded_at": "2026-12-12",
+ "duration_s": 249.1,
+ "advice": {
+  "diagnosis": "The statement is expensive because it performs a parallel sequential scan on the `order_items` table, which is not indexed on the `order_id` column. This results in a high cost due to the need to scan all rows in parallel.",
+  "root_causes": [
+   "Lack of index on `order_id` column",
+   "Parallel sequential scan on `order_items` table"
+  ],
+  "index_proposals": [
+   {
+    "ddl": "CREATE INDEX idx_order_items_order_id ON public.order_items (order_id);",
+    "rationale": "This index will allow the database to quickly locate rows where `order_id` matches the parameter, reducing the number of rows scanned."
+   }
+  ],
+  "rewrites": [],
+  "test_params": [
+   [
+    "12345"
+   ],
+   [
+    "67890"
+   ],
+   [
+    "54321"
+   ]
+  ],
+  "other_advice": [
+   "Consider increasing the `max_parallel_workers_per_gather` setting if the table is very large and the cost of parallel scans is a significant issue."
+  ],
+  "confidence": "high"
+ }
+}

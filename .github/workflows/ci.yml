@@ -1,0 +1,23 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start demo database (PostgreSQL 17 + HypoPG, synthetic shop data)
+        run: docker compose -f demo/docker-compose.yml up -d --build --wait
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Unit and database tests
+        run: pytest -q
+      - name: End-to-end demo with recorded model answers
+        run: |
+          python demo/workload.py --rounds 15
+          python -m pg_ai_advisor --dsn "host=127.0.0.1 port=5460 dbname=shop user=advisor password=advisor" --top 6 --provider replay

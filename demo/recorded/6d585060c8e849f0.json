@@ -1,0 +1,53 @@
+{
+ "provider": "ollama",
+ "model": "qwen2.5-coder:7b",
+ "statement": "SELECT payment_id, order_id, amount, created_at FROM payments WHERE status = $1 ORDER BY created_at LIMIT $2",
+ "recorded_at": "2026-12-12",
+ "duration_s": 278.0,
+ "advice": {
+  "diagnosis": "The statement is expensive due to the use of a Parallel Seq Scan on the 'payments' table, which scans the entire table to find rows that match the status predicate. The Gather Merge plan node then sorts and limits the results, which is costly. The lack of an index on the 'status' column is the primary bottleneck.",
+  "root_causes": [
+   "Lack of an index on the 'status' column",
+   "Parallel Seq Scan on the 'payments' table"
+  ],
+  "index_proposals": [
+   {
+    "ddl": "CREATE INDEX idx_payments_status ON public.payments (status);",
+    "rationale": "This index will allow the query to quickly filter rows based on the 'status' column, reducing the number of rows that need to be scanned."
+   },
+   {
+    "ddl": "CREATE INDEX idx_payments_created_at ON public.payments (created_at);",
+    "rationale": "This index will allow the query to quickly sort the rows based on the 'created_at' column, reducing the cost of the sort operation."
+   },
+   {
+    "ddl": "CREATE INDEX idx_payments_status_created_at ON public.payments (status, created_at);",
+    "rationale": "This composite index will allow the query to quickly filter and sort the rows based on both the 'status' and 'created_at' columns, reducing the overall cost of the query."
+   }
+  ],
+  "rewrites": [
+   {
+    "sql": "SELECT payment_id, order_id, amount, created_at FROM payments WHERE status = $1 AND created_at >= (SELECT MIN(created_at) FROM payments WHERE status = $1) ORDER BY created_at LIMIT $2;",
+    "rationale": "This rewrite ensures that the query only scans rows with the specified 'status' and a 'created_at' value greater than or equal to the minimum 'created_at' value for that status, reducing the number of rows that need to be scanned."
+   }
+  ],
+  "test_params": [
+   [
+    "paid",
+    "2023-01-01 00:00:00+00"
+   ],
+   [
+    "refunded",
+    "2023-02-01 00:00:00+00"
+   ],
+   [
+    "pending",
+    "2023-03-01 00:00:00+00"
+   ]
+  ],
+  "other_advice": [
+   "Consider increasing the 'work_mem' setting to improve the performance of the sort operation.",
+   "Monitor the performance of the new indexes and adjust the 'max_parallel_workers_per_gather' setting if necessary."
+  ],
+  "confidence": "high"
+ }
+}

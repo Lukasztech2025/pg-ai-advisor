@@ -1,0 +1,36 @@
+{
+ "provider": "ollama",
+ "model": "qwen2.5-coder:7b",
+ "statement": "SELECT count(*) FROM orders WHERE status = $1",
+ "recorded_at": "2026-12-12",
+ "duration_s": 166.5,
+ "advice": {
+  "diagnosis": "The statement is expensive due to the use of a sequential scan on the `orders` table, which is not indexed on the `status` column. The sequential scan is costly because it has to scan all 600,000 rows, and the parallel execution is limited by the number of workers and the cost of gathering results.",
+  "root_causes": [
+   "Lack of index on the `status` column",
+   "Sequential scan on a large table"
+  ],
+  "index_proposals": [
+   {
+    "ddl": "CREATE INDEX idx_orders_status ON public.orders (status);",
+    "rationale": "This index will allow the query to use an index scan on the `status` column, significantly reducing the number of rows that need to be scanned."
+   }
+  ],
+  "rewrites": [],
+  "test_params": [
+   [
+    "delivered"
+   ],
+   [
+    "shipped"
+   ],
+   [
+    "cancelled"
+   ]
+  ],
+  "other_advice": [
+   "Consider increasing the number of parallel workers if the system has sufficient resources."
+  ],
+  "confidence": "high"
+ }
+}

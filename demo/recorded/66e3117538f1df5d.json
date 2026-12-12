@@ -1,0 +1,51 @@
+{
+ "provider": "ollama",
+ "model": "qwen2.5-coder:7b",
+ "statement": "SELECT customer_id, email FROM customers WHERE email ILIKE $1 ORDER BY customer_id LIMIT $2",
+ "recorded_at": "2026-12-12",
+ "duration_s": 228.1,
+ "advice": {
+  "diagnosis": "The statement is expensive because it uses an Index Scan on the primary key (customers_pkey) with a filter (email ~~* $1). The filter is not sargable, meaning the database cannot use the index effectively to skip rows that do not match the filter condition. This results in a full scan of the index, which is costly in terms of I/O and CPU.",
+  "root_causes": [
+   "The ILIKE operator is not sargable, preventing the use of the index on the email column."
+  ],
+  "index_proposals": [
+   {
+    "ddl": "CREATE INDEX idx_customers_email_lower ON public.customers (lower(email))",
+    "rationale": "This index will allow the database to use the index on the lowercased email column, which can be used to filter rows more efficiently."
+   },
+   {
+    "ddl": "CREATE INDEX idx_customers_email_prefix ON public.customers (email varchar_pattern_ops)",
+    "rationale": "This index will allow the database to use the index on the email column with pattern matching, which can be used to filter rows more efficiently."
+   },
+   {
+    "ddl": "CREATE INDEX idx_customers_email_prefix_lower ON public.customers (lower(email) varchar_pattern_ops)",
+    "rationale": "This index will allow the database to use the index on the lowercased email column with pattern matching, which can be used to filter rows more efficiently."
+   }
+  ],
+  "rewrites": [
+   {
+    "sql": "SELECT customer_id, email FROM customers WHERE lower(email) LIKE lower($1) ORDER BY customer_id LIMIT $2",
+    "rationale": "This rewrite uses the lowercased email column in the filter, which can be more efficient due to the presence of the idx_customers_email_lower index."
+   }
+  ],
+  "test_params": [
+   [
+    "%@example.com",
+    "10"
+   ],
+   [
+    "%@example.org",
+    "20"
+   ],
+   [
+    "%@example.net",
+    "30"
+   ]
+  ],
+  "other_advice": [
+   "Consider using a more specific pattern in the ILIKE filter to reduce the number of rows scanned."
+  ],
+  "confidence": "high"
+ }
+}
